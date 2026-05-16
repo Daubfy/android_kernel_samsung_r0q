@@ -3,11 +3,11 @@ name: Build Android Kernel
 on:
   push:
     branches:
-      - wonderful-fifteen
+      - Daubfy/android_kernel_samsung_r0q
       - main
   pull_request:
     branches:
-      - wonderful-fifteen
+      - Daubfy/android_kernel_samsung_r0q
       - main
   workflow_dispatch:
     inputs:
