@@ -1,4 +1,4 @@
-name: Build Android Kernel
+name: android_kernel_samsung_r0q
 
 on:
   push:
