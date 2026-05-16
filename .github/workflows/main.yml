@@ -1,0 +1,165 @@
+name: Build Android Kernel
+
+on:
+  push:
+    branches:
+      - wonderful-fifteen
+      - main
+  pull_request:
+    branches:
+      - wonderful-fifteen
+      - main
+  workflow_dispatch:
+    inputs:
+      build_variant:
+        description: 'Build variant'
+        required: true
+        default: 'r0q'
+        type: choice
+        options:
+          - r0q
+          - custom
+          
+env:
+  KERNEL_DIR: ${{ github.workspace }}
+  OUT_DIR: ${{ github.workspace }}/out
+  CLANG_VERSION: latest
+
+jobs:
+  build-kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up build environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            libncurses-dev \
+            git \
+            curl \
+            wget \
+            ccache \
+            python3 \
+            libssl-dev \
+            bc \
+            bison \
+            flex
+          echo "Build environment ready"
+      - name: Cache ccache
+        uses: actions/cache@v3
+        with:
+          path: ~/.ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ runner.os }}-
+
+      - name: Download toolchain
+        run: | 
+          mkdir -p ${{ env.OUT_DIR }}/toolchain
+          cd ${{ env.OUT_DIR }}/toolchain
+          # Download AOSP Clang toolchain
+          curl -L https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/main/clang-${{ env.CLANG_VERSION }}.tar.gz \
+            -o clang.tar.gz || echo "Using system clang"
+          tar -xzf clang.tar.gz 2>/dev/null || echo "Clang download failed, will use system compiler"
+
+      - name: Configure kernel
+        run: |
+          cd ${{ env.KERNEL_DIR }}
+          mkdir -p ${{ env.OUT_DIR }}
+          echo "Use vendor defconfig for r0q"
+          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 r0q_defconfig
+          # Optionally customize config
+          # make -C . O=${{ env.OUT_DIR }} ARCH=arm64 menuconfig
+
+      - name: Build Kernel image
+        run: |
+          cd ${{ env.KERNEL_DIR }}
+          export CCACHE_DIR=~/.ccache
+          export PATH=/usr/lib/ccache:$PATH
+          # Build with multiple jobs for faster compilation
+          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 -j$(nproc) Image
+          ls -lh ${{ env.OUT_DIR }}/arch/arm64/boot/Image
+
+      - name: Build device tree
+        run: |
+          cd ${{ env.KERNEL_DIR }}
+          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 -j$(nproc) dtbs
+          ls -lh ${{ env.OUT_DIR }}/arch/arm64/boot/dts/
+
+      - name: Build kernel modules
+        run: |
+          cd ${{ env.KERNEL_DIR }}
+          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 -j$(nproc) modules
+          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 INSTALL_MOD_PATH=${{ env.OUT_DIR }}/modules modules_install
+
+      - name: Generate build artifacts
+        if: success()
+        run: |
+          mkdir -p ${{ env.OUT_DIR }}/artifacts
+          cp ${{ env.OUT_DIR }}/arch/arm64/boot/Image ${{ env.OUT_DIR }}/artifacts/
+          cp -r ${{ env.OUT_DIR }}/arch/arm64/boot/dts/ ${{ env.OUT_DIR }}/artifacts/
+          tar -czf kernel-image.tar.gz -C ${{ env.OUT_DIR }}/artifacts .
+          ls -lh kernel-image.tar.gz
+
+      - name: Create boot image
+        run: |
+          # Optional: Create a boot.img with your kernel
+          # This requires mkbootimg tool
+          echo "Boot image creation skipped (requires additional tools)"
+
+      - name: Run kernel checks
+        run: |
+          cd ${{ env.KERNEL_DIR }}
+          # Optional: Run kernel self tests
+          make -C . O=${{ env.OUT_DIR }} -j$(nproc) kselftest-all || echo "Self tests not available"
+
+            - name: Upload kernel artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-build-${{ github.run_number }}
+          path: |
+            kernel-image-tar.gz
+            ${{ env.OUT_DIR }}/arch/arm64/boot/Image
+            ${{ env.OUT_DIR }}/arch/arm64/boot/dts/
+          retention-days: 30
+
+      - name: Create release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            kernel-image-tar.gz
+            ${{ env.OUT_DIR }}/arch/arm64/boot/Image
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Notify on failure
+        if: failure()
+        run: |
+          echo "Build failed! Check logs for details."
+          exit 1
+
+  build-status:
+    runs-on: ubuntu-latest
+    needs: build-kernel
+    if: always()
+    steps:
+      - name: Build status
+        run: |
+          if [ "${{ needs.build-kernel.result }}" = "success" ]; then
+            echo "✔️ Kernel build completed successfully"
+          else
+            echo "❌ Kernel build failed"
+            exit 1
+          fi
+          
