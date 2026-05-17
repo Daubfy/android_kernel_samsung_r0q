@@ -9,16 +9,16 @@ on:
     branches:
       - Daubfy
       - main
-  workflow_dispatch:
-    inputs:
-      build_variant:
-        description: 'Build variant'
-        required: true
-        default: 'r0q'
-        type: choice
-        options:
-          - r0q
-          - custom
+workflow_dispatch:
+  inputs:
+    build_variant:
+      description: 'Build variant'
+      required: true
+      default: 'r0q'
+      type: choice
+      options:
+        - r0q
+        - generic
           
 env:
   KERNEL_DIR: ${{ github.workspace }}
@@ -150,17 +150,18 @@ jobs:
           echo "Build failed! Check logs for details."
           exit 1
           
-   build-status:
-    run-on: ubuntu-latest
+      build-status:
+    runs-on: ubuntu-latest
     needs: build-kernel
-    if: always()     
+    if: always()
+
     steps:
       - name: Build status
         run: |
           if [ "${{ needs.build-kernel.result }}" = "success" ]; then
-          echo "✔️ Kernel build completed successfully"
+            echo "✔ Kernel build completed successfully"
           else
-          echo "❌ Kernel build failed"
-          exit 1
+            echo "❌ Kernel build failed"
+            exit 1
           fi
           
