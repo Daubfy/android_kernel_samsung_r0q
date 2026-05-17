@@ -24,7 +24,7 @@ env:
   KERNEL_DIR: ${{ github.workspace }}
   OUT_DIR: ${{ github.workspace }}/out
   CLANG_VERSION: latest
-
+  
 jobs:
   build-kernel:
     runs-on: ubuntu-latest
@@ -148,9 +148,9 @@ jobs:
         if: failure()
         run: |
           echo "Build failed! Check logs for details."
-          exit 1 
-        
-    build-status:
+          exit 1
+          
+   build-status:
     run-on: ubuntu-latest
     needs: build-kernel
     if: always()     
