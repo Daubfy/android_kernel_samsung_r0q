@@ -57,7 +57,13 @@ jobs:
         run: |
           cd ${{ env.KERNEL_DIR }}
           chmod +x build_kernel_GKI.sh
-          export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+          mkdir -p out/target/product/r0q
+          mkdir -p bin_tools
+          cp /usr/bin/nproc bin_tools/
+          cp /bin/readlink bin_tools/
+          cp /bin/sed bin_tools/
+          cp /usr/bin/tr bin_tools/
+          export PATH="${{ github.workspace }}/bin_tools:$PATH"
           bash build_kernel_GKI.sh
 
       - name: Build Kernel Image
