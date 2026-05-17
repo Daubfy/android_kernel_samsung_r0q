@@ -3,9 +3,11 @@ name: android_kernel_samsung_r0q
 on:
   push:
     branches:
+      - twenty
       - main
   pull_request:
     branches:
+      - twenty
       - main
   workflow_dispatch:
     inputs:
@@ -50,64 +52,61 @@ jobs:
             bison \
             flex
           echo "Build environment ready"
-    
-      - name: Cache ccache
-        uses: actions/cache@v4
-        with:
-          path: ~/.ccache
-          key: ccache-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            ccache-${{ runner.os }}-
 
-      - name: Download toolchain
-        run: | 
-          mkdir -p ${{ env.OUT_DIR }}/toolchain
-          cd ${{ env.OUT_DIR }}/toolchain
-          # Download AOSP Clang toolchain
-          curl -L https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/main/clang-${{ env.CLANG_VERSION }}.tar.gz \
-            -o clang.tar.gz || echo "Using system clang"
-          tar -xzf clang.tar.gz 2>/dev/null || echo "Clang download failed, will use system compiler"
-
-      - name: Configure kernel
+      - name: Configure Kernel
         run: |
           cd ${{ env.KERNEL_DIR }}
-          mkdir -p ${{ env.OUT_DIR }}
           echo "Use gki_defconfig for Samsung S22"
-          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 gki_defconfig
-          # Optionally customize config
-          # make -C . O=${{ env.OUT_DIR }} ARCH=arm64 menuconfig
+          make -C kernel_platform/msm-kernel ARCH=arm64 O=${{ env.OUT_DIR }} gki_defconfig
 
-      - name: Build Kernel image
+      - name: Build Kernel Image
         run: |
           cd ${{ env.KERNEL_DIR }}
-          export CCACHE_DIR=~/.ccache
-          export PATH=/usr/lib/ccache:$PATH
-          # Build with multiple jobs for faster compilation
-          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 -j$(nproc) Image
-          ls -lh ${{ env.OUT_DIR }}/arch/arm64/boot/Image
+          make -C kernel_platform/msm-kernel ARCH=arm64 O=${{ env.OUT_DIR }} -j$(nproc)
 
-      - name: Build device tree
-        run: |
-          cd ${{ env.KERNEL_DIR }}
-          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 -j$(nproc) dtbs
-          ls -lh ${{ env.OUT_DIR }}/arch/arm64/boot/dts/
-
-      - name: Build kernel modules
-        run: |
-          cd ${{ env.KERNEL_DIR }}
-          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 -j$(nproc) modules
-          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 INSTALL_MOD_PATH=${{ env.OUT_DIR }}/modules modules_install
-
-      - name: Generate build artifacts
+      - name: Upload kernel artifacts
         if: success()
-        run: |
-          mkdir -p ${{ env.OUT_DIR }}/artifacts
-          cp ${{ env.OUT_DIR }}/arch/arm64/boot/Image ${{ env.OUT_DIR }}/artifacts/
-          cp -r ${{ env.OUT_DIR }}/arch/arm64/boot/dts/ ${{ env.OUT_DIR }}/artifacts/
-          tar -czf kernel-image.tar.gz -C ${{ env.OUT_DIR }}/artifacts .
-          ls -lh kernel-image.tar.gz
+        uses: actions/artifacts@v4
+        with:
+          name: kernel-build-${{ github.run_number }}
+          path: |
+            kernel-image.tar.gz
+            ${{ env.OUT_DIR }}/arch/arm64/boot/Image
+            ${{ env.OUT_DIR }}/arch/arm64/boot/dts/
+          retention-days: 30
 
-      - name: Create boot image
+      - name: Create release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            kernel-image.tar.gz
+            ${{ env.OUT_DIR }}/arch/arm64/boot/Image
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Notify on failure
+        if: failure()
+        run: |
+          echo "Build failed! Check logs for details."
+          exit 1
+
+  build-status:
+    runs-on: ubuntu-latest
+    needs: build-kernel
+    if: always()
+
+    steps:
+      - name: Build status
+        run: |
+          if [ "${{ needs.build-kernel.result }}" = "success" ]; then
+            echo "✔ Kernel build completed successfully"
+          else
+            echo "❌ Kernel build failed"
+            exit 1
+          fi
         run: |
           # Optional: Create a boot.img with your kernel
           # This requires mkbootimg tool
