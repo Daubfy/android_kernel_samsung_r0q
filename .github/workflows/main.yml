@@ -3,11 +3,11 @@ name: android_kernel_samsung_r0q
 on:
   push:
     branches:
-      - Daubfy/android_kernel_samsung_r0q
+      - Daubfy
       - main
   pull_request:
     branches:
-      - Daubfy/android_kernel_samsung_r0q
+      - Daubfy
       - main
   workflow_dispatch:
     inputs:
@@ -53,7 +53,7 @@ jobs:
             flex
           echo "Build environment ready"
       - name: Cache ccache
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ~/.ccache
           key: ccache-${{ runner.os }}-${{ github.sha }}
@@ -73,8 +73,8 @@ jobs:
         run: |
           cd ${{ env.KERNEL_DIR }}
           mkdir -p ${{ env.OUT_DIR }}
-          echo "Use vendor defconfig for r0q"
-          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 r0q_defconfig
+          echo "Use gki_defconfig for Samsung S22"
+          make -C . O=${{ env.OUT_DIR }} ARCH=arm64 gki_defconfig
           # Optionally customize config
           # make -C . O=${{ env.OUT_DIR }} ARCH=arm64 menuconfig
 
