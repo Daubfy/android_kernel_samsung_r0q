@@ -59,11 +59,18 @@ jobs:
           chmod +x build_kernel_GKI.sh
           mkdir -p out/target/product/r0q
           mkdir -p bin_tools
+          mkdir -p out/target/product/r0q
           cp /usr/bin/nproc bin_tools/
           cp /bin/readlink bin_tools/
           cp /bin/sed bin_tools/
           cp /usr/bin/tr bin_tools/
           export PATH="${{ github.workspace }}/bin_tools:$PATH"
+          TOOLCHAIN_DIR="kernel_platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/bin"
+          mkdir -p $TOOLCHAIN_DIR
+          ln -sf /usr/bin/nproc $TOOLCHAIN_DIR/nproc
+          ln -sf /bin/readlink $TOOLCHAIN_DIR/readlink
+          ln -sf /bin/sed $TOOLCHAIN_DIR/sed
+          ln -sf /usr/bin/tr $TOOLCHAIN_DIR/tr
           bash build_kernel_GKI.sh
 
       - name: Build Kernel Image
