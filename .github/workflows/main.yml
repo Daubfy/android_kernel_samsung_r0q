@@ -29,12 +29,12 @@ jobs:
   build-kernel:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-
-    steps:
+    
+  steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          submodules: 'recursive'
 
       - name: Set up build environment
         run: |
@@ -52,6 +52,7 @@ jobs:
             bison \
             flex
           echo "Build environment ready"
+    
       - name: Cache ccache
         uses: actions/cache@v4
         with:
@@ -147,19 +148,19 @@ jobs:
         if: failure()
         run: |
           echo "Build failed! Check logs for details."
-          exit 1
-
-  build-status:
-    runs-on: ubuntu-latest
+          exit 1 
+ 
+ build-status:
+    run-on: ubuntu-latest
     needs: build-kernel
-    if: always()
+    if: always()     
     steps:
       - name: Build status
         run: |
           if [ "${{ needs.build-kernel.result }}" = "success" ]; then
-            echo "✔️ Kernel build completed successfully"
+          echo "✔️ Kernel build completed successfully"
           else
-            echo "❌ Kernel build failed"
-            exit 1
+          echo "❌ Kernel build failed"
+          exit 1
           fi
           
