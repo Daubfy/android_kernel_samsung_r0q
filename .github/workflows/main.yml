@@ -57,6 +57,7 @@ jobs:
         run: |
           cd ${{ env.KERNEL_DIR }}
           chmod +x build_kernel_GKI.sh
+          export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
           bash build_kernel_GKI.sh
 
       - name: Build Kernel Image
