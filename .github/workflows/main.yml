@@ -3,11 +3,9 @@ name: android_kernel_samsung_r0q
 on:
   push:
     branches:
-      - Daubfy
       - main
   pull_request:
     branches:
-      - Daubfy
       - main
 workflow_dispatch:
   inputs:
