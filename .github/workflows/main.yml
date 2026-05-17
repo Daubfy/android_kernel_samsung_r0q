@@ -7,17 +7,17 @@ on:
   pull_request:
     branches:
       - main
-workflow_dispatch:
-  inputs:
-    build_variant:
-      description: 'Build variant'
-      required: true
-      default: 'r0q'
-      type: choice
-      options:
-        - r0q
-        - generic
-          
+  workflow_dispatch:
+    inputs:
+      build_variant:
+        description: 'Build variant'
+        required: true
+        default: 'r0q'
+        type: choice
+        options:
+          - 'r0q'
+          - 'generic'
+
 env:
   KERNEL_DIR: ${{ github.workspace }}
   OUT_DIR: ${{ github.workspace }}/out
