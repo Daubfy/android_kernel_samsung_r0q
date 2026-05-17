@@ -24,7 +24,7 @@ env:
   KERNEL_DIR: ${{ github.workspace }}
   OUT_DIR: ${{ github.workspace }}/out
   CLANG_VERSION: latest
-  
+
 jobs:
   build-kernel:
     runs-on: ubuntu-latest
