@@ -53,11 +53,11 @@ jobs:
             flex
           echo "Build environment ready"
 
-      - name: Configure Kernel
+      - name: Configure and Build Kernel (GKI Script)
         run: |
           cd ${{ env.KERNEL_DIR }}
-          echo "Use gki_defconfig for Samsung S22"
-          make -C kernel_platform/msm-kernel ARCH=arm64 O=${{ env.OUT_DIR }} gki_defconfig
+          chmod +x build_kernel_GKI.sh
+          bash build_kernel_GKI.sh
 
       - name: Build Kernel Image
         run: |
